@@ -11,7 +11,17 @@ RUN roots='^Owner: CN=(emSign ECC Root CA - G3|emSign Root CA - G1|emSign Root C
     && rm /tmp/cacerts.txt
 COPY --chown=gradle:gradle . /home/gradle/src
 WORKDIR /home/gradle/src
-RUN ./gradlew build --no-daemon
+# Retry on transient Maven Central / Plugin Portal 429s (Too Many Requests).
+RUN set -eux; \
+    for attempt in 1 2 3 4 5; do \
+      if ./gradlew build --no-daemon; then \
+        exit 0; \
+      fi; \
+      echo "Gradle build failed (attempt $${attempt}/5); waiting before retry..."; \
+      sleep $$((attempt * 25)); \
+    done; \
+    echo "Gradle build failed after 5 attempts"; \
+    exit 1
 
 # Official openjdk images were removed; Eclipse Temurin is the common replacement.
 FROM eclipse-temurin:17-jre-jammy
